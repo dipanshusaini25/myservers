@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#111418">
+<title>My Workspace</title>
+<style>
+  :root { --bg:#111418; --bar:#1b2027; --btn:#262d36; --btn-on:#2f6fed; --text:#e8ecf1; --muted:#9aa5b1; --ok:#3ccf7a; --bad:#ff6b6b; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; height:100%; background:var(--bg); color:var(--text); font:14px/1.4 system-ui, sans-serif; overflow:hidden; }
+  body { display:flex; flex-direction:column; }
+  #bar { display:flex; gap:6px; align-items:center; padding:6px 8px; background:var(--bar); overflow-x:auto; scrollbar-width:none; flex:none; }
+  #bar button, .panel button, #keys button { background:var(--btn); color:var(--text); border:0; border-radius:8px; padding:7px 11px; font:inherit; white-space:nowrap; cursor:pointer; }
+  #bar button.on, #keys button.on { background:var(--btn-on); }
+  #stat { color:var(--muted); font-variant-numeric:tabular-nums; white-space:nowrap; margin-right:auto; padding-right:8px; }
+  #stat .dot { display:inline-block; width:8px; height:8px; border-radius:50%; background:var(--bad); margin-right:6px; }
+  #stat.live .dot { background:var(--ok); }
+  #stage { position:relative; flex:1; display:flex; align-items:center; justify-content:center; overflow:hidden; touch-action:none; }
+  #screenWrap { position:relative; }
+  #screen { display:block; width:100%; height:100%; background:#000; cursor:default; touch-action:none; }
+  #patch { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+  /* WebRTC video sits exactly over the canvas; clicks pass through to the canvas below. */
+  #rtcVideo { position:absolute; inset:0; width:100%; height:100%; object-fit:fill; background:#000; pointer-events:none; display:none; }
+  #cursor { position:absolute; left:0; top:0; width:20px; height:20px; pointer-events:none; display:none; }
+  #keys { display:flex; flex-wrap:wrap; gap:6px; padding:6px 8px; background:var(--bar); flex:none; }
+  #kbd { position:fixed; left:0; bottom:0; width:1px; height:1px; opacity:0; font-size:16px; border:0; padding:0; }
+  .panel { position:fixed; inset:auto 8px 8px 8px; max-height:70%; overflow:auto; background:var(--bar); border-radius:12px; padding:12px; box-shadow:0 10px 40px #000a; z-index:10; }
+  .panel h3 { margin:0 0 8px; font-size:15px; }
+  .panel input[type=url], .panel textarea { width:100%; padding:9px; border-radius:8px; border:1px solid #39424e; background:#0d1014; color:var(--text); font:inherit; }
+  .panel .row { display:flex; gap:8px; margin-top:8px; flex-wrap:wrap; }
+  .item { display:flex; justify-content:space-between; gap:10px; padding:7px 0; border-bottom:1px solid #2a313b; }
+  .item a { color:#8fb6ff; text-decoration:none; word-break:break-all; }
+  .muted { color:var(--muted); font-size:12px; }
+  .done { color:var(--ok); } .failed { color:var(--bad); }
+  #toast { position:fixed; left:50%; top:56px; transform:translateX(-50%); background:#000d; padding:8px 14px; border-radius:8px; display:none; z-index:20; }
+  .ripple { position:fixed; width:28px; height:28px; margin:-14px 0 0 -14px; border-radius:50%; border:2px solid #fff; box-shadow:0 0 0 1px #0008; pointer-events:none; z-index:30; animation:ripple .35s ease-out forwards; }
+  @keyframes ripple { from { transform:scale(.3); opacity:1; } to { transform:scale(1.2); opacity:0; } }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+  <div id="bar">
+    <button id="serversBtn" hidden title="Your servers">‹ Servers</button>
+    <span id="stat"><span class="dot"></span><span id="statText">connecting…</span></span>
+    <button id="bKbd" title="Keyboard">⌨ Type</button>
+    <button id="bKeys" title="Special keys">Keys</button>
+    <button id="bMode" title="Touch mode" hidden>Trackpad</button>
+    <button id="bSend" title="Send a link or file to the server">⬆ Send</button>
+    <button id="bFiles" title="Files on the server">Inbox</button>
+    <button id="bClip" title="Clipboard">Clipboard</button>
+    <button id="bFull" title="Full screen">⛶</button>
+  </div>
+
+  <div id="keys" hidden>
+    <button data-mod="Control_L">Ctrl</button>
+    <button data-mod="Alt_L">Alt</button>
+    <button data-mod="Shift_L">Shift</button>
+    <button data-mod="Super_L">Super</button>
+    <button data-sym="Escape">Esc</button>
+    <button data-sym="Tab">Tab</button>
+    <button data-sym="Return">Enter</button>
+    <button data-sym="BackSpace">⌫</button>
+    <button data-sym="Delete">Del</button>
+    <button data-sym="Left">←</button>
+    <button data-sym="Up">↑</button>
+    <button data-sym="Down">↓</button>
+    <button data-sym="Right">→</button>
+    <button data-combo="Control_L+c">Copy</button>
+    <button data-combo="Control_L+v">Paste</button>
+    <button data-combo="Control_L+z">Undo</button>
+    <button data-combo="Control_L+t">New tab</button>
+    <button data-combo="Control_L+w">Close tab</button>
+    <button data-combo="Control_L+l">Address bar</button>
+    <button data-sym="F5">F5</button>
+  </div>
+
+  <div id="stage">
+    <div id="screenWrap">
+      <canvas id="screen" width="1280" height="720"></canvas>
+      <canvas id="patch" width="1280" height="720"></canvas>
+      <video id="rtcVideo" autoplay playsinline muted></video>
+    </div>
+    <svg id="cursor" viewBox="0 0 20 20"><path d="M2 1 L2 16 L6 12 L9 19 L12 18 L9 11 L15 11 Z" fill="#fff" stroke="#000" stroke-width="1.2"/></svg>
+  </div>
+
+  <textarea id="kbd" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false"></textarea>
+  <input type="file" id="filePick" multiple hidden>
+
+  <div id="sendPanel" class="panel" hidden>
+    <h3>Send to my workspace</h3>
+    <div class="muted">Paste a download link. The server downloads it by itself — you can close this page.</div>
+    <input type="url" id="linkInput" placeholder="https://…" inputmode="url">
+    <div class="row">
+      <button id="linkGo">Download on server</button>
+      <button id="fileGo">Upload a file from this device</button>
+      <button data-close>Close</button>
+    </div>
+    <div id="uploadProgress" class="muted"></div>
+  </div>
+
+  <div id="filesPanel" class="panel" hidden>
+    <h3>Inbox on the server</h3>
+    <div id="jobsList"></div>
+    <div id="filesList"></div>
+    <div class="row"><button data-close>Close</button></div>
+  </div>
+
+  <div id="clipPanel" class="panel" hidden>
+    <h3>Clipboard</h3>
+    <textarea id="clipText" rows="4" placeholder="Text to send to the server clipboard"></textarea>
+    <div class="row">
+      <button id="clipSend">Send to server clipboard</button>
+      <button id="clipGet">Get server clipboard</button>
+      <button data-close>Close</button>
+    </div>
+  </div>
+
+  <div id="toast"></div>
+  <script src="client.js"></script>
+</body>
+</html>

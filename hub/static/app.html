@@ -1,0 +1,1042 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#111418">
+<title>My Servers</title>
+<style>
+  :root { --bg:#111418; --card:#1b2027; --btn:#262d36; --accent:#2f6fed; --text:#e8ecf1; --muted:#9aa5b1;
+          --ok:#3ccf7a; --off:#5b6673; --bad:#ff6b6b; --line:#2a313b; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; background:var(--bg); color:var(--text); font:16px/1.45 system-ui, -apple-system, sans-serif; }
+  main { max-width:520px; margin:0 auto; padding:20px 16px 40px; }
+  h1 { font-size:24px; margin:8px 0 4px; }
+  h2 { font-size:18px; margin:0 0 6px; }
+  p { margin:6px 0; }
+  .muted { color:var(--muted); font-size:14px; }
+  input { width:100%; padding:13px 14px; margin:6px 0; border-radius:10px; border:1px solid #39424e;
+          background:#0d1014; color:var(--text); font:inherit; }
+  button { font:inherit; border:0; border-radius:10px; padding:12px 16px; cursor:pointer; color:var(--text); background:var(--btn); }
+  button.primary { background:var(--accent); width:100%; margin-top:8px; font-weight:600; }
+  button.link { background:none; color:#8fb6ff; padding:6px 0; }
+  .error { color:var(--bad); min-height:22px; font-size:14px; }
+  .top { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+  .server { display:flex; align-items:center; gap:14px; width:100%; text-align:left; background:var(--card);
+            border-radius:14px; padding:14px; margin:10px 0; }
+  .server-wrap { background:var(--card); border-radius:14px; margin:10px 0; overflow:hidden; }
+  .server-wrap .server { margin:0; border-radius:0; background:none; }
+  .server-tabs { display:flex; flex-wrap:wrap; gap:6px; padding:0 14px 12px; }
+  .server-tabs button { padding:6px 10px; font-size:13px; border-radius:8px; background:var(--btn); }
+  .server:active { transform:scale(.99); }
+  .avatar { width:46px; height:46px; border-radius:50%; display:grid; place-items:center; font-weight:700;
+            font-size:18px; background:#24406f; flex:none; position:relative; }
+  .avatar i { position:absolute; right:0; bottom:0; width:14px; height:14px; border-radius:50%;
+              border:3px solid var(--card); background:var(--off); }
+  .online .avatar i { background:var(--ok); }
+  .server .info { flex:1; min-width:0; }
+  .server .name { font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .server .more, .keyrow .more { background:none; padding:8px 10px; color:var(--muted); font-size:20px; line-height:1; }
+  .update-btn { background:var(--accent); padding:6px 10px; font-size:13px; font-weight:600; flex:none; }
+  .add { width:100%; border:2px dashed #39424e; background:none; border-radius:14px; padding:16px; color:var(--muted); margin-top:6px; }
+  .empty { background:var(--card); border-radius:14px; padding:18px; margin:14px 0; }
+  .sheet-bg { position:fixed; inset:0; background:#000a; display:flex; align-items:flex-end; justify-content:center; z-index:5; }
+  .sheet { background:var(--card); width:100%; max-width:520px; border-radius:18px 18px 0 0; padding:20px 16px 28px; max-height:92vh; overflow:auto; }
+  .code { font:700 40px/1.1 ui-monospace, monospace; letter-spacing:4px; text-align:center; margin:10px 0 4px; }
+  .cmd { background:#0d1014; border:1px solid #39424e; border-radius:10px; padding:12px; font:13px/1.5 ui-monospace, monospace;
+         word-break:break-all; margin:8px 0; user-select:all; }
+  .steps { padding-left:20px; margin:8px 0; color:var(--muted); font-size:14px; }
+  .steps li { margin:4px 0; }
+  .wait { display:flex; align-items:center; gap:10px; margin-top:12px; color:var(--muted); font-size:14px; }
+  .spin { width:16px; height:16px; border:2px solid #39424e; border-top-color:var(--accent); border-radius:50%; animation:spin 1s linear infinite; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  .done { color:var(--ok); font-weight:600; }
+  .menu button { width:100%; margin:6px 0; text-align:left; }
+  .menu .danger { color:var(--bad); }
+  .section { margin-top:28px; }
+  .keyrow { display:flex; align-items:center; gap:10px; background:var(--card); border-radius:12px; padding:12px 14px; margin:8px 0; }
+  .keyrow .info { flex:1; min-width:0; }
+  .pill { font-size:12px; padding:2px 8px; border-radius:20px; background:#24406f; color:#cfe0ff; white-space:nowrap; }
+  .pill.read { background:#2b3a2f; color:#bde5c8; } .pill.full { background:#4a2a2a; color:#ffd0d0; }
+  .pill.host { background:#1e3f35; color:#9ef0c8; } .pill.desktop { background:#24406f; color:#cfe0ff; }
+  .pill.warn { background:#3b3019; color:#ffd78a; } .pill.bad { background:#452026; color:#ffb3b3; }
+  .caps { display:inline-flex; flex-wrap:wrap; gap:5px; vertical-align:middle; margin-left:6px; }
+  .top-actions { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+  .reauth-btn { font-size:13px; padding:8px 11px; }
+  .reauth-btn.on { background:#1e3f35; color:#9ef0c8; }
+  .choice { display:flex; gap:10px; align-items:flex-start; background:#0d1014; border:1px solid #39424e; border-radius:10px; padding:12px; margin:8px 0; cursor:pointer; }
+  .choice input { width:auto; margin:4px 0 0; }
+  .choice.on { border-color:var(--accent); }
+  .ask { border:2px solid var(--accent); }
+  .ask.prot { border-color:var(--bad); }
+  .ask .what { background:#0d1014; border:1px solid #2a313b; border-radius:10px; padding:12px; font:13px/1.5 ui-monospace, monospace; white-space:pre-wrap; word-break:break-word; margin:10px 0; max-height:40vh; overflow:auto; }
+  .prot-row { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin:8px 0 4px; font-size:13px; color:#ffb3b3; }
+  .pending-box { background:var(--card); border:1px solid #2f6fed66; border-radius:12px; padding:12px 14px; margin:10px 0; }
+  .pending-item { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:8px 0; border-top:1px solid var(--line); }
+  .pending-item:first-child { border-top:0; padding-top:0; }
+  .pending-item .info { flex:1; min-width:0; }
+  .pending-item .sum { font:13px/1.4 ui-monospace, monospace; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:#cfe0ff; }
+  .pending-item button { padding:8px 12px; font-size:13px; flex:none; }
+  .push-box { background:var(--card); border-radius:12px; padding:12px 14px; margin:12px 0; }
+  .push-row { display:flex; gap:8px; flex-wrap:wrap; margin-top:8px; }
+  .push-row button { flex:1; min-width:140px; padding:10px 12px; font-size:14px; }
+  .row3 { display:flex; gap:8px; flex-wrap:wrap; } .row3 button { flex:1; min-width:120px; }
+  .allow { background:var(--accent); font-weight:600; } .deny { background:#3a2228; color:#ffb3b3; }
+  .act { border-bottom:1px solid var(--line); padding:9px 0; font-size:14px; }
+  .act code { font:13px ui-monospace, monospace; word-break:break-all; color:#cfe0ff; }
+  .warn { background:#3a2f1a; color:#ffe2a8; border-radius:10px; padding:10px 12px; font-size:14px; margin:8px 0; }
+  #securityBtn { font-size:13px; padding:8px 11px; }
+  #securityBtn.on { background:#1e3f35; color:#9ef0c8; }
+  .sec-card { background:#0d1014; border:1px solid #2a313b; border-radius:12px; padding:12px 14px; margin:10px 0; }
+  .sec-card h3 { margin:0 0 4px; font-size:15px; display:flex; align-items:center; gap:8px; }
+  .sess-row { display:flex; gap:10px; align-items:center; padding:9px 0; border-top:1px solid var(--line); font-size:13px; }
+  .sess-row:first-of-type { border-top:0; }
+  .sess-row .info { flex:1; min-width:0; }
+  .sess-row .ua { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .sess-row button { padding:7px 10px; font-size:13px; }
+  .codes { display:grid; grid-template-columns:1fr 1fr; gap:6px; font:14px ui-monospace, monospace; background:#0d1014; border:1px dashed #39424e; border-radius:10px; padding:12px; margin:8px 0; }
+  .alerts-box { background:linear-gradient(180deg,#22161a,#1a1418); border:1px solid #5a2a33; border-radius:14px; padding:12px 14px; margin:10px 0; animation:fadeUp .25s ease; }
+  .alerts-box.calm { background:var(--card); border-color:#2a313b; }
+  .alerts-box h3 { margin:0 0 6px; font-size:15px; display:flex; align-items:center; gap:8px; }
+  .alert-row { display:flex; gap:10px; align-items:flex-start; padding:9px 0; border-top:1px solid #ffffff12; }
+  .alert-row:first-of-type { border-top:0; }
+  .alert-row .dot { width:10px; height:10px; border-radius:50%; margin-top:5px; flex:none; background:#ffb547; box-shadow:0 0 0 4px #ffb54722; }
+  .alert-row.critical .dot { background:#ff5d6c; box-shadow:0 0 0 4px #ff5d6c26; animation:pulse 1.6s ease-in-out infinite; }
+  .alert-row .info { flex:1; min-width:0; }
+  .alert-row .t { font-weight:600; font-size:14px; }
+  .alert-row .b { color:var(--muted); font-size:13px; margin-top:2px; overflow-wrap:anywhere; }
+  .alert-row button { padding:7px 10px; font-size:13px; flex:none; }
+  .alert-count { display:inline-grid; place-items:center; min-width:20px; height:20px; padding:0 6px; border-radius:10px; font-size:12px; font-weight:700; background:#ffb547; color:#1b1306; }
+  .alert-count.critical { background:#ff5d6c; color:#fff; }
+  .hist-row { display:flex; gap:8px; font-size:13px; padding:6px 0; border-top:1px solid var(--line); color:var(--muted); }
+  .hist-row b { color:var(--text); font-weight:500; }
+  @keyframes pulse { 50% { box-shadow:0 0 0 7px #ff5d6c10; } }
+  @keyframes fadeUp { from { opacity:0; transform:translateY(4px); } to { opacity:1; transform:none; } }
+  @media (prefers-reduced-motion: reduce) { .alerts-box, .alert-row.critical .dot { animation:none; } }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<main>
+  <!-- Signed out -->
+  <section id="auth" hidden>
+    <h1>Your servers, in your pocket</h1>
+    <p class="muted" id="authHint">Log in to see and open your servers.</p>
+    <form id="authForm">
+      <input id="email" type="email" autocomplete="email" placeholder="Email" required>
+      <input id="password" type="password" autocomplete="current-password" placeholder="Password (8+ characters)" required minlength="8">
+      <input id="authCode" inputmode="numeric" autocomplete="one-time-code" placeholder="6-digit code (or a recovery code)" hidden>
+      <div class="error" id="authError"></div>
+      <button class="primary" id="authSubmit">Log in</button>
+    </form>
+    <button class="link" id="authSwitch">New here? Create an account</button>
+  </section>
+
+  <!-- Signed in -->
+  <section id="home" hidden>
+    <div class="top">
+      <div>
+        <h1>Your servers</h1>
+        <div class="muted" id="who"></div>
+      </div>
+      <div class="top-actions">
+        <button class="reauth-btn" id="reauthBtn" title="Unlock root terminal for 15 minutes">🔒 Root</button>
+        <button id="securityBtn" title="Two-step login and signed-in devices">🛡 Security</button>
+        <button id="logout">Log out</button>
+      </div>
+    </div>
+    <div id="alertsBox" hidden></div>
+    <div id="list"></div>
+    <button class="add" id="addBtn">+ Add server</button>
+
+    <div class="section">
+      <div class="top"><h2>AI access</h2><button class="link" id="activityBtn">Activity</button></div>
+      <p class="muted">Let an AI (Claude, Cursor…) work on your servers without an SSH key. You choose what it may do, and it asks you here before changing anything.</p>
+      <div id="pendingApprovals" hidden></div>
+      <div id="keys"></div>
+      <button class="add" id="connectAiBtn">🤖 Connect an AI</button>
+      <div class="push-box">
+        <div style="font-weight:600;font-size:15px">Approval notifications</div>
+        <div class="muted" id="pushStatus">Get alerted when an AI asks for approval or a server goes offline.</div>
+        <div class="push-row">
+          <button id="pushEnableBtn">Enable notifications on this device</button>
+          <button id="pushTestBtn" hidden>Test notification</button>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+const api = async (path, options = {}) => {
+  const response = await fetch('api/' + path, {
+    ...options,
+    headers: options.body ? { 'Content-Type': 'application/json' } : {},
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw Object.assign(new Error(data.message || data.error || 'Something went wrong'), { status: response.status, code: data.error });
+  return data;
+};
+const esc = (text) => String(text).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+// ---------------------------------------------------------------- signing in
+let creating = false;
+function setAuthMode(create) {
+  creating = create;
+  $('authSubmit').textContent = create ? 'Create account' : 'Log in';
+  $('authSwitch').textContent = create ? 'Already have an account? Log in' : 'New here? Create an account';
+  $('authHint').textContent = create ? 'Create an account. Then add your first server with a code.' : 'Log in to see and open your servers.';
+  $('password').autocomplete = create ? 'new-password' : 'current-password';
+  $('authError').textContent = '';
+}
+$('authSwitch').onclick = () => setAuthMode(!creating);
+$('authForm').onsubmit = async (event) => {
+  event.preventDefault();
+  $('authError').textContent = '';
+  $('authSubmit').disabled = true;
+  try {
+    const body = { email: $('email').value, password: $('password').value };
+    if (!$('authCode').hidden && $('authCode').value.trim()) body.code = $('authCode').value.trim();
+    await api(creating ? 'signup' : 'login', { method: 'POST', body: JSON.stringify(body) });
+    $('authCode').hidden = true; $('authCode').value = '';
+    await start();
+  } catch (error) {
+    if (error.code === 'totp_required' || error.code === 'totp_invalid') {
+      $('authCode').hidden = false;
+      $('authCode').focus();
+      $('authHint').textContent = 'Two-step login is on for this account.';
+    }
+    $('authError').textContent = error.message;
+  } finally {
+    $('authSubmit').disabled = false;
+  }
+};
+$('logout').onclick = async () => { await api('logout', { method: 'POST' }).catch(() => {}); location.reload(); };
+
+// ---------------------------------------------------------------- server list
+let refreshTimer = null;
+let serversCache = [];
+let serverBadges = {};
+let lastBadgeFetch = 0;
+function healthBadgesHtml(sid) {
+  const b = serverBadges[sid];
+  if (!b) return '';
+  let out = '';
+  if (typeof b.disk_max_pct === 'number' && b.disk_max_pct >= 80) {
+    out += `<span class="pill ${b.disk_max_pct >= 90 ? 'bad' : 'warn'}">Disk ${b.disk_max_pct}%</span>`;
+  }
+  if (b.cert_min_days !== null && b.cert_min_days !== undefined && b.cert_min_days < 14) {
+    const lbl = b.cert_min_days <= 0 ? 'SSL expired' : `SSL ${Math.floor(b.cert_min_days)}d`;
+    out += `<span class="pill ${b.cert_min_days <= 3 ? 'bad' : 'warn'}">${lbl}</span>`;
+  }
+  return out;
+}
+async function loadServerBadges(force = false) {
+  if ($('home').hidden || document.hidden) return;
+  const nowMs = Date.now();
+  if (!force && nowMs - lastBadgeFetch < 30000) return;
+  lastBadgeFetch = nowMs;
+  try {
+    serverBadges = await api('servers/badges');
+    document.querySelectorAll('.server[data-id]').forEach((card) => {
+      const slot = card.querySelector('.hbadges');
+      if (slot) slot.innerHTML = healthBadgesHtml(card.dataset.id);
+    });
+  } catch (e) { /* ignore */ }
+}
+async function loadServers() {
+  const servers = await api('servers');
+  serversCache = servers;
+  const list = $('list');
+  if (!servers.length) {
+    list.innerHTML = '<div class="empty"><h2>No servers yet</h2><p class="muted">Tap <b>Add server</b>. You will get a code to paste into your server once. After that it shows up here, and you open it with one tap.</p></div>';
+    return;
+  }
+  const byId = new Map(servers.map((s) => [s.id, s]));
+  const linkedDesktopIds = new Set();
+  for (const s of servers) {
+    const caps = Array.isArray(s.capabilities) ? s.capabilities : ['desktop'];
+    if (caps.includes('host') && s.linked_desktop_id && byId.has(s.linked_desktop_id)) {
+      linkedDesktopIds.add(s.linked_desktop_id);
+    }
+  }
+  const visible = servers.filter((s) => !linkedDesktopIds.has(s.id));
+  list.innerHTML = visible.map((s) => {
+    const caps = Array.isArray(s.capabilities) && s.capabilities.length ? s.capabilities : ['desktop'];
+    const desk = (caps.includes('host') && s.linked_desktop_id) ? byId.get(s.linked_desktop_id) : null;
+    const shownCaps = desk ? Array.from(new Set([...caps, 'desktop'])) : caps;
+    const badges = shownCaps.map((c) => `<span class="pill ${esc(c)}">${c === 'host' ? 'Host' : c === 'desktop' ? 'Desktop' : esc(c)}</span>`).join('');
+    const updBadge = (caps.includes('host') && s.update_available)
+      ? `<span class="pill warn" title="Latest: ${esc(s.latest_version || '')}">Update available</span>`
+      : '';
+    const updBtn = (caps.includes('host') && s.online && s.update_available)
+      ? `<button class="update-btn" data-update="${esc(s.id)}">Update</button>`
+      : '';
+    const hBadges = s.online ? healthBadgesHtml(s.id) : '';
+    const verTxt = (caps.includes('host') && s.version) ? `v${s.version}` : '';
+    const sub = desk
+      ? [
+          `Host: ${s.online ? 'Online' : 'Offline'}`,
+          `Desktop: ${desk.online ? 'Online' : 'Offline'}`,
+          s.os ? s.os : '',
+          verTxt
+        ].filter(Boolean).join(' · ')
+      : [
+          s.online ? 'Online · tap to open' : 'Offline' + (s.last_seen ? ' · last seen ' + ago(s.last_seen) : ''),
+          s.os ? s.os : '',
+          verTxt
+        ].filter(Boolean).join(' · ');
+    const cardHtml = `
+    <div class="server ${s.online ? 'online' : ''}" data-id="${esc(s.id)}" role="button" tabindex="0">
+      <div class="avatar">${esc(s.name.trim().charAt(0).toUpperCase() || 'S')}<i></i></div>
+      <div class="info">
+        <div class="name">${esc(s.name)}<span class="caps">${s.alerts ? `<span class="alert-count ${s.alerts_critical ? 'critical' : ''}" title="${s.alerts} active alert(s)">${s.alerts}</span>` : ''}${badges}${updBadge}<span class="hbadges" style="display:inline-flex;gap:5px">${hBadges}</span></span></div>
+        <div class="muted">${esc(sub)}</div>
+      </div>
+      ${updBtn}
+      <button class="more" data-menu="${esc(s.id)}" data-name="${esc(s.name)}" aria-label="Options">⋯</button>
+    </div>`;
+    if (!desk) return cardHtml;
+    const hUrl = 's/' + encodeURIComponent(s.id) + '/';
+    const dUrl = 's/' + encodeURIComponent(desk.id) + '/';
+    return `
+    <div class="server-wrap">
+      ${cardHtml}
+      <div class="server-tabs">
+        <button data-goto="${esc(dUrl)}">Desktop</button>
+        <button data-goto="${esc(hUrl)}#term">Terminal</button>
+        <button data-goto="${esc(hUrl)}#files">Files</button>
+        <button data-goto="${esc(hUrl)}#sys">System</button>
+        <button data-goto="${esc(hUrl)}#health">Health</button>
+        <button data-goto="${esc(hUrl)}#ports">Ports</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+let alertsCache = { active: [], recent: [] };
+function alertTargetUrl(a) {
+  if (a.akey === 'offline') return null;
+  return 's/' + encodeURIComponent(a.server_id) + '/#health';
+}
+async function loadAlerts() {
+  try { alertsCache = await api('alerts'); } catch (e) { return; }
+  renderAlerts();
+}
+function renderAlerts() {
+  const box = $('alertsBox');
+  const active = alertsCache.active || [];
+  if (!active.length) { box.hidden = true; box.innerHTML = ''; return; }
+  const crit = active.filter((a) => a.severity === 'critical').length;
+  box.hidden = false;
+  box.className = 'alerts-box';
+  box.innerHTML = `
+    <h3><span class="alert-count ${crit ? 'critical' : ''}">${active.length}</span> Needs attention</h3>
+    ${active.slice(0, 6).map((a) => `
+      <div class="alert-row ${a.severity === 'critical' ? 'critical' : ''}">
+        <span class="dot"></span>
+        <div class="info">
+          <div class="t">${esc(a.title || a.akey)}</div>
+          <div class="b">${esc(a.server_name || '')} · since ${esc(ago(a.created))}${a.body ? ' · ' + esc(a.body) : ''}</div>
+        </div>
+        ${alertTargetUrl(a) ? `<button data-goto="${esc(alertTargetUrl(a))}">Look</button>` : ''}
+      </div>`).join('')}
+    ${active.length > 6 ? `<div class="muted" style="font-size:13px">+${active.length - 6} more</div>` : ''}
+    <button class="link" id="alertsHistBtn">History</button>`;
+}
+$('alertsBox').onclick = (event) => {
+  const go = event.target.closest('[data-goto]');
+  if (go) { location.href = go.dataset.goto; return; }
+  if (event.target.id === 'alertsHistBtn') openAlertHistory();
+};
+function openAlertHistory() {
+  const rec = alertsCache.recent || [];
+  const label = { resolved: 'fixed', event: 'note', firing: 'active' };
+  const s = sheet(`
+    <h2>Alert history</h2>
+    ${rec.length ? rec.map((a) => `<div class="hist-row"><span>${esc(ago(a.updated || a.created))}</span><span class="pill ${a.state === 'resolved' ? 'host' : 'warn'}">${esc(label[a.state] || a.state)}</span><b>${esc(a.title || a.akey)}</b><span>${esc(a.server_name || '')}</span></div>`).join('') : '<p class="muted">Nothing yet.</p>'}
+    <div class="row3" style="margin-top:14px"><button id="histClear">Clear history</button><button id="histClose">Close</button></div>`);
+  s.querySelector('#histClose').onclick = () => s.close();
+  s.querySelector('#histClear').onclick = async () => {
+    await api('alerts/clear', { method: 'POST', body: '{}' }).catch(() => {});
+    s.close(); loadAlerts();
+  };
+}
+function ago(seconds) {
+  const minutes = Math.max(0, Math.round((Date.now() / 1000 - seconds) / 60));
+  if (minutes < 1) return 'just now';
+  if (minutes < 60) return minutes + ' min ago';
+  if (minutes < 1440) return Math.round(minutes / 60) + ' h ago';
+  return Math.round(minutes / 1440) + ' d ago';
+}
+$('list').onclick = (event) => {
+  const updBtn = event.target.closest('[data-update]');
+  if (updBtn) { triggerServerUpdate(updBtn.dataset.update); return; }
+  const menu = event.target.closest('[data-menu]');
+  if (menu) { openMenu(menu.dataset.menu, menu.dataset.name); return; }
+  const gotoBtn = event.target.closest('[data-goto]');
+  if (gotoBtn) { location.href = gotoBtn.dataset.goto; return; }
+  const card = event.target.closest('.server');
+  if (card) location.href = 's/' + encodeURIComponent(card.dataset.id) + '/';
+};
+
+async function triggerServerUpdate(sid) {
+  const srv = serversCache.find((x) => x.id === sid);
+  const label = srv ? srv.name : sid;
+  const fromV = (srv && srv.version) ? `v${srv.version}` : 'current version';
+  const toV = (srv && srv.latest_version) ? `v${srv.latest_version}` : 'the latest version';
+  if (!confirm(`Update "${label}" from ${fromV} to ${toV}? Active terminal sessions and running jobs will stay alive.`)) return;
+  try {
+    const res = await api('servers/' + encodeURIComponent(sid) + '/update', { method: 'POST' });
+    if (res && res.restarting) {
+      alert(`Updating "${label}" to v${res.to_version || ''}. It will reconnect in a few seconds.`);
+    } else if (res && res.message) {
+      alert(res.message);
+    }
+    setTimeout(() => loadServers().catch(() => {}), 2000);
+    setTimeout(() => loadServers().catch(() => {}), 6000);
+  } catch (e) {
+    if (e && e.status === 403 && e.code === 'reauth_required') {
+      openReauthModal(() => triggerServerUpdate(sid));
+      return;
+    }
+    alert(e.message || 'Update failed');
+  }
+}
+
+// ---------------------------------------------------------------- sheets
+function sheet(html) {
+  const bg = document.createElement('div');
+  bg.className = 'sheet-bg';
+  bg.innerHTML = `<div class="sheet">${html}</div>`;
+  bg.onclick = (event) => { if (event.target === bg) close(); };
+  document.body.appendChild(bg);
+  function close() { bg.remove(); if (bg.onclose) bg.onclose(); }
+  bg.close = close;
+  return bg;
+}
+
+function openCombineSheet(hostSrv) {
+  const usedDesktops = new Set(
+    serversCache.filter((x) => x.id !== hostSrv.id && x.linked_desktop_id).map((x) => x.linked_desktop_id)
+  );
+  const candidates = serversCache.filter((x) => {
+    const caps = Array.isArray(x.capabilities) ? x.capabilities : ['desktop'];
+    return x.id !== hostSrv.id && caps.includes('desktop') && !caps.includes('host') && !usedDesktops.has(x.id);
+  });
+  const body = candidates.length
+    ? candidates.map((d) => `<button data-did="${esc(d.id)}">${esc(d.name)} <span class="muted">(${d.online ? 'Online' : 'Offline'})</span></button>`).join('')
+    : '<p class="muted">No unlinked Desktop servers available on your account.</p>';
+  const s = sheet(`<div class="menu"><h2>Combine ${esc(hostSrv.name)} with…</h2>
+    <p class="muted">Pick the Desktop server running on the same machine so both appear as one card.</p>
+    ${body}
+    <button data-act="cancel">Cancel</button></div>`);
+  s.querySelector('.menu').onclick = async (event) => {
+    const btn = event.target.closest('[data-did]');
+    if (btn) {
+      await api('servers/' + encodeURIComponent(hostSrv.id) + '/link', {
+        method: 'POST',
+        body: JSON.stringify({ desktop_id: btn.dataset.did }),
+      }).catch((e) => alert(e.message));
+      s.close();
+      loadServers();
+      return;
+    }
+    if (event.target.dataset.act === 'cancel') s.close();
+  };
+}
+
+function openMenu(id, name) {
+  const srv = serversCache.find((x) => x.id === id);
+  const caps = srv && Array.isArray(srv.capabilities) ? srv.capabilities : ['desktop'];
+  const isHost = caps.includes('host');
+  const linkedDesk = (isHost && srv && srv.linked_desktop_id)
+    ? serversCache.find((x) => x.id === srv.linked_desktop_id)
+    : null;
+  const linkBtn = isHost
+    ? (linkedDesk
+      ? `<button data-act="unlink">Unlink desktop (${esc(linkedDesk.name)})</button>`
+      : `<button data-act="combine">Combine with…</button>`)
+    : '';
+  const updateBtn = (isHost && srv && srv.online && srv.update_available)
+    ? `<button data-act="update" class="allow">Update agent (${esc(srv.latest_version || 'latest')})</button>`
+    : '';
+  const details = srv && isHost
+    ? `<p class="muted" style="margin-bottom:10px">${[
+        srv.hostname ? 'Host: ' + esc(srv.hostname) : '',
+        srv.os ? esc(srv.os) : '',
+        srv.version ? 'Agent: v' + esc(srv.version) : '',
+        srv.update_available && srv.latest_version ? 'Latest: v' + esc(srv.latest_version) : '',
+      ].filter(Boolean).join(' · ')}</p>`
+    : '';
+  const s = sheet(`<div class="menu"><h2>${esc(name)}</h2>
+    ${details}
+    ${updateBtn}
+    <button data-act="rename">Rename</button>
+    ${linkBtn}
+    <button data-act="remove" class="danger">Remove from my account</button>
+    <button data-act="cancel">Cancel</button></div>`);
+  s.querySelector('.menu').onclick = async (event) => {
+    const act = event.target.dataset.act;
+    if (act === 'cancel') s.close();
+    if (act === 'update' && srv) {
+      s.close();
+      triggerServerUpdate(id);
+    }
+    if (act === 'combine' && srv) {
+      s.close();
+      openCombineSheet(srv);
+    }
+    if (act === 'unlink' && srv) {
+      await api('servers/' + encodeURIComponent(id) + '/link', {
+        method: 'POST',
+        body: JSON.stringify({ desktop_id: null }),
+      }).catch((e) => alert(e.message));
+      s.close();
+      loadServers();
+    }
+    if (act === 'rename') {
+      const value = prompt('New name', name);
+      if (value && value.trim()) await api('servers/' + id, { method: 'PATCH', body: JSON.stringify({ name: value }) }).catch((e) => alert(e.message));
+      s.close(); loadServers();
+    }
+    if (act === 'remove' && confirm(`Remove "${name}" from your account? You can add it again later with a new code.`)) {
+      await api('servers/' + id, { method: 'DELETE' }).catch((e) => alert(e.message));
+      s.close(); loadServers();
+    }
+  };
+}
+
+$('addBtn').onclick = async () => {
+  let info;
+  try { info = await api('codes', { method: 'POST' }); } catch (e) { alert(e.message); return; }
+  const hostCommand = info.command;
+  const desktopCommand = info.command.replace('sh -s -- ', 'sh -s -- --desktop-container ');
+  let activeCmd = hostCommand;
+  const s = sheet(`
+    <h2>Add a server</h2>
+    <p class="muted">Your one-time code:</p>
+    <div class="code">${esc(info.code)}</div>
+    <p class="muted" style="text-align:center">Works once · expires in <span id="left">10:00</span></p>
+    <div class="row3" style="margin-top:12px">
+      <button id="modeHost" class="allow">Host server</button>
+      <button id="modeDesktop">Desktop container</button>
+    </div>
+    <p style="margin-top:12px"><b>Paste this line into your server, once:</b></p>
+    <p class="muted" id="modeNote">Ubuntu or Debian, run as root (supports Ubuntu 20.04/22.04/24.04 and Debian 11/12).</p>
+    <div class="cmd" id="cmd">${esc(hostCommand)}</div>
+    <button class="primary" id="copy">Copy</button>
+    <ol class="steps">
+      <li>Open your server's terminal. On Hostinger: hPanel → VPS → <b>Browser terminal</b>.</li>
+      <li>Paste the line and press Enter.</li>
+      <li>Your server appears here by itself within about a minute.</li>
+    </ol>
+    <div class="wait" id="wait"><div class="spin"></div>Waiting for your server…</div>`);
+  s.querySelector('#modeHost').onclick = () => {
+    activeCmd = hostCommand;
+    s.querySelector('#cmd').textContent = activeCmd;
+    s.querySelector('#modeNote').textContent = 'Ubuntu or Debian, run as root (supports Ubuntu 20.04/22.04/24.04 and Debian 11/12).';
+    s.querySelector('#modeHost').className = 'allow';
+    s.querySelector('#modeDesktop').className = '';
+  };
+  s.querySelector('#modeDesktop').onclick = () => {
+    activeCmd = desktopCommand;
+    s.querySelector('#cmd').textContent = activeCmd;
+    s.querySelector('#modeNote').textContent = 'Legacy container mode: requires Docker and the workspace-proto image on the server.';
+    s.querySelector('#modeDesktop').className = 'allow';
+    s.querySelector('#modeHost').className = '';
+  };
+  s.querySelector('#copy').onclick = async () => {
+    try { await navigator.clipboard.writeText(activeCmd); s.querySelector('#copy').textContent = 'Copied ✓'; }
+    catch (e) { getSelection().selectAllChildren(s.querySelector('#cmd')); s.querySelector('#copy').textContent = 'Selected: copy it'; }
+  };
+  const deadline = Date.now() + info.expires_in * 1000;
+  const timer = setInterval(async () => {
+    const left = Math.max(0, Math.round((deadline - Date.now()) / 1000));
+    const leftEl = s.querySelector('#left');
+    if (leftEl) leftEl.textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
+    try {
+      const status = await api('codes/' + encodeURIComponent(info.code));
+      if (status.server_id) {
+        clearInterval(timer);
+        s.querySelector('#wait').innerHTML = '<span class="done">✅ Server added to your account</span>';
+        loadServers();
+        setTimeout(() => s.close(), 1500);
+      } else if (status.expired) {
+        clearInterval(timer);
+        s.querySelector('#wait').innerHTML = '<span class="error">This code expired. Close this and tap Add server again.</span>';
+      }
+    } catch (e) { /* keep waiting */ }
+  }, 2000);
+  s.onclose = () => clearInterval(timer);
+};
+
+// ---------------------------------------------------------------- AI access
+const MODES = {
+  ask: ['Ask me first', 'Can look freely. Asks you here before running commands, changing files or using the screen.'],
+  read: ['Look only', 'Can check health, read files and see the screen. Can never change anything.'],
+  full: ['Full access', 'Can change anything without asking. Only for an AI you fully trust.'],
+};
+async function loadKeys() {
+  const keys = await api('ai/keys');
+  $('keys').innerHTML = keys.map((k) => `
+    <div class="keyrow"><div class="info"><b>${esc(k.name)}</b>
+      <div class="muted">${k.last_used ? 'last used ' + ago(k.last_used) : 'not used yet'}</div></div>
+      <span class="pill ${esc(k.mode)}">${esc(MODES[k.mode][0])}</span>
+      <button class="more" data-revoke="${k.id}" data-name="${esc(k.name)}" aria-label="Disconnect">✕</button></div>`).join('');
+}
+$('keys').onclick = async (event) => {
+  const b = event.target.closest('[data-revoke]');
+  if (b && confirm(`Disconnect "${b.dataset.name}"? It stops working right away.`)) {
+    await api('ai/keys/' + b.dataset.revoke, { method: 'DELETE' }).catch((e) => alert(e.message));
+    loadKeys();
+  }
+};
+
+$('connectAiBtn').onclick = () => {
+  const s = sheet(`
+    <h2>Connect an AI</h2>
+    <input id="aiName" placeholder="Name, e.g. Claude on my laptop" maxlength="40">
+    <p class="muted" style="margin-top:12px">What may it do?</p>
+    ${Object.entries(MODES).map(([m, [t, d]]) => `
+      <label class="choice ${m === 'ask' ? 'on' : ''}"><input type="radio" name="mode" value="${m}" ${m === 'ask' ? 'checked' : ''}>
+        <div><b>${t}</b>${m === 'ask' ? ' <span class="pill">recommended</span>' : ''}<div class="muted">${d}</div></div></label>`).join('')}
+    <button class="primary" id="aiCreate">Create connection</button>`);
+  s.querySelectorAll('.choice').forEach((c) => c.onclick = () => {
+    s.querySelectorAll('.choice').forEach((x) => x.classList.toggle('on', x === c));
+  });
+  s.querySelector('#aiCreate').onclick = async () => {
+    const mode = s.querySelector('input[name=mode]:checked').value;
+    let info;
+    try { info = await api('ai/keys', { method: 'POST', body: JSON.stringify({ name: s.querySelector('#aiName').value, mode }) }); }
+    catch (e) { alert(e.message); return; }
+    s.querySelector('.sheet').innerHTML = `
+      <h2>✅ ${esc(info.name)} connected</h2>
+      <div class="warn">This link is shown only once and works like a password: anyone with it can use your servers (as "${esc(MODES[info.mode][0])}"). Don't share it. Lost it? Disconnect it here and make a new one.</div>
+      <p><b>Your connector link</b>: paste it where your AI app asks for a connector or MCP server URL:</p>
+      <div class="cmd" id="lk">${esc(info.link)}</div>
+      <button class="primary" data-copy="lk">Copy link</button>
+      <ul class="steps">
+        <li><b>Claude (website or desktop app):</b> Settings → Connectors → Add custom connector → paste the link.</li>
+        <li><b>ChatGPT:</b> Settings → Connectors (developer mode) → create → paste the link.</li>
+        <li><b>Cursor:</b> Settings → MCP → Add → paste the link as the URL.</li>
+      </ul>
+      <p style="margin-top:14px"><b>Claude Code</b> (terminal): run this once instead:</p>
+      <div class="cmd" id="cc">${esc(info.claude_code)}</div>
+      <button class="primary" data-copy="cc">Copy command</button>
+      <p style="margin-top:14px"><b>Then try asking:</b></p>
+      <ul class="steps">
+        <li><i>"Is everything OK on my servers?"</i> (alerts, backups, scheduled tasks and apps in one look)</li>
+        <li><i>"Why is shop.example.com showing a 502?"</i> (finds the cause with evidence, changes nothing)</li>
+        <li><i>"Why did my nightly backup task fail?"</i></li>
+        <li><i>"Do a security review of my server."</i></li>
+      </ul>
+      <p class="muted">In Claude these also appear as ready-made prompts: daily check-up, diagnose a site, safe change, fix a failed task and security review.</p>
+      <button style="width:100%;margin-top:8px" id="aiDone">Done</button>`;
+    s.querySelectorAll('[data-copy]').forEach((b) => b.onclick = async () => {
+      const text = s.querySelector('#' + b.dataset.copy).textContent;
+      try { await navigator.clipboard.writeText(text); b.textContent = 'Copied ✓'; }
+      catch (e) { getSelection().selectAllChildren(s.querySelector('#' + b.dataset.copy)); b.textContent = 'Selected: copy it'; }
+    });
+    s.querySelector('#aiDone').onclick = () => s.close();
+    loadKeys();
+  };
+};
+
+$('activityBtn').onclick = async () => {
+  const rows = await api('activity').catch(() => []);
+  sheet(`<h2>AI activity</h2><p class="muted">Everything any AI did on your servers, newest first.</p>
+    ${rows.length ? rows.map((r) => `<div class="act"><b>${esc(r.key_name || '')}</b> · ${esc(r.tool)}${r.server_name ? ' on ' + esc(r.server_name) : ''}
+      <span class="muted">· ${ago(r.created)}</span>${r.summary ? `<br><code>${esc(r.summary)}</code>` : ''}
+      <div class="${r.status === 'ok' ? 'muted' : 'error'}">${esc(r.status)}</div></div>`).join('') : '<p class="muted">Nothing yet.</p>'}`);
+};
+
+// Changes an AI wants to make pop up here for Allow / Deny.
+let askShown = null;
+let pendingCache = [];
+const TOOL_ACTION_LABELS = {
+  run_command: 'run this command',
+  shell_open: 'open a shell session',
+  command_input: 'send input to a job',
+  command_kill: 'stop a running job',
+  read_file: 'read a protected file',
+  write_file: 'change a file',
+  manage_file: 'manage files',
+  service_control: 'control a service',
+  docker_control: 'control a container',
+  signal_process: 'signal a process',
+  use_screen: 'use the screen',
+};
+
+function renderPendingList(pending) {
+  const box = $('pendingApprovals');
+  if (!box) return;
+  if (!pending.length) {
+    box.hidden = true;
+    box.innerHTML = '';
+    return;
+  }
+  box.hidden = false;
+  box.innerHTML = `<div class="pending-box">
+    <div style="font-weight:600;font-size:14px;margin-bottom:6px">Pending approvals (${pending.length})</div>
+    ${pending.map((a) => `
+      <div class="pending-item">
+        <div class="info">
+          <div style="font-size:14px"><b>${esc(a.key_name)}</b> on <b>${esc(a.server_name)}</b>
+            ${a.protected ? ' <span class="pill bad">protected</span>' : ''}
+            <span class="muted">· ${ago(a.created)}</span>
+          </div>
+          <div class="sum">${esc(a.summary || TOOL_ACTION_LABELS[a.tool] || a.tool)}</div>
+        </div>
+        <button class="allow" data-review="${esc(a.id)}">Review</button>
+      </div>`).join('')}
+  </div>`;
+}
+
+if ($('pendingApprovals')) {
+  $('pendingApprovals').onclick = (event) => {
+    const btn = event.target.closest('[data-review]');
+    if (!btn) return;
+    const item = pendingCache.find((x) => x.id === btn.dataset.review);
+    if (item) openApprovalSheet(item);
+  };
+}
+
+function openApprovalSheet(a) {
+  if (askShown) {
+    if (askShown.id === a.id) return;
+    askShown.sheet.close();
+    askShown = null;
+  }
+  const what = TOOL_ACTION_LABELS[a.tool] || a.tool;
+  const protHtml = a.protected
+    ? `<div class="prot-row"><span class="pill bad">protected</span><span>${esc(a.reason || 'Protected action requires explicit Allow.')}</span></div>`
+    : '';
+  const allow10Html = a.protected
+    ? ''
+    : '<button style="width:100%;margin-top:8px" data-d="allow10">Allow everything for 10 min</button>';
+  const bodyText = a.detail || a.summary || '';
+  const s = sheet(`<div class="ask ${a.protected ? 'prot' : ''}" style="border-radius:14px;padding:14px">
+    <h2>🤖 ${esc(a.key_name)} wants to ${esc(what)}</h2>
+    <div class="muted">on <b>${esc(a.server_name)}</b>${a.summary ? ' · ' + esc(a.summary.slice(0, 140)) : ''}</div>
+    ${protHtml}
+    <div class="what">${esc(bodyText)}</div>
+    <div class="row3"><button class="deny" data-d="deny">Deny</button><button class="allow" data-d="allow">Allow</button></div>
+    ${allow10Html}</div>`);
+  askShown = { id: a.id, sheet: s };
+  if (navigator.vibrate) navigator.vibrate([150, 80, 150]);
+  s.onclose = () => { askShown = null; };
+  s.querySelector('.ask').onclick = async (event) => {
+    const d = event.target.dataset.d;
+    if (!d) return;
+    await api('approvals/' + encodeURIComponent(a.id), { method: 'POST', body: JSON.stringify({ decision: d }) }).catch((e) => alert(e.message));
+    s.close();
+    if (location.hash.startsWith('#approval=')) history.replaceState(null, '', location.pathname + location.search);
+    checkApprovals(true);
+  };
+}
+
+function targetApprovalIdFromHash() {
+  const m = location.hash.match(/^#approval=([A-Za-z0-9_-]+)/);
+  return m ? m[1] : null;
+}
+
+async function checkApprovals(forceOpen = false) {
+  if ((document.hidden && !forceOpen) || $('home').hidden) return;
+  const pending = await api('approvals').catch(() => []);
+  pendingCache = Array.isArray(pending) ? pending : [];
+  renderPendingList(pendingCache);
+  if (askShown && !pendingCache.some((a) => a.id === askShown.id)) { askShown.sheet.close(); askShown = null; }
+  if (!pendingCache.length) return;
+  const wantedId = targetApprovalIdFromHash();
+  const target = (wantedId && pendingCache.find((a) => a.id === wantedId)) || pendingCache[0];
+  if (!askShown || (wantedId && askShown.id !== wantedId)) {
+    openApprovalSheet(target);
+  }
+}
+setInterval(checkApprovals, 2000);
+window.addEventListener('hashchange', () => { if (!$('home').hidden) checkApprovals(true); });
+if (navigator.serviceWorker) {
+  navigator.serviceWorker.addEventListener('message', (ev) => {
+    if (ev.data && ev.data.type === 'open-approval' && !$('home').hidden) {
+      if (ev.data.approval_id) location.hash = 'approval=' + ev.data.approval_id;
+      checkApprovals(true);
+    }
+  });
+}
+
+// ---------------------------------------------------------------- Web Push
+function urlBase64ToUint8Array(base64String) {
+  const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+  const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+  const raw = atob(base64);
+  const arr = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i++) arr[i] = raw.charCodeAt(i);
+  return arr;
+}
+
+async function initPushState() {
+  const statusEl = $('pushStatus');
+  const enableBtn = $('pushEnableBtn');
+  const testBtn = $('pushTestBtn');
+  if (!statusEl || !enableBtn || !testBtn) return;
+  const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  const isStandalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
+    statusEl.textContent = isIos && !isStandalone
+      ? 'On iPhone, tap Share → Add to Home Screen first to enable push notifications.'
+      : 'Push notifications are not supported in this browser.';
+    enableBtn.disabled = true;
+    return;
+  }
+  try {
+    const reg = await navigator.serviceWorker.register('sw.js', { scope: './' });
+    const sub = await reg.pushManager.getSubscription();
+    if (sub) {
+      statusEl.textContent = 'Notifications enabled on this device.';
+      enableBtn.textContent = 'Re-sync notifications';
+      testBtn.hidden = false;
+    }
+  } catch (e) {
+    statusEl.textContent = 'Could not initialize service worker.';
+  }
+}
+
+$('pushEnableBtn').onclick = async () => {
+  const statusEl = $('pushStatus');
+  const testBtn = $('pushTestBtn');
+  $('pushEnableBtn').disabled = true;
+  try {
+    const perm = await Notification.requestPermission();
+    if (perm !== 'granted') {
+      statusEl.textContent = 'Notification permission was not granted.';
+      return;
+    }
+    const reg = await navigator.serviceWorker.register('sw.js', { scope: './' });
+    await navigator.serviceWorker.ready;
+    const { publicKey } = await api('push/vapid-public-key');
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) {
+      sub = await reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(publicKey),
+      });
+    }
+    await api('push/subscribe', { method: 'POST', body: JSON.stringify(sub.toJSON()) });
+    statusEl.textContent = 'Notifications enabled on this device.';
+    $('pushEnableBtn').textContent = 'Re-sync notifications';
+    testBtn.hidden = false;
+  } catch (e) {
+    statusEl.textContent = e.message || 'Could not enable notifications.';
+  } finally {
+    $('pushEnableBtn').disabled = false;
+  }
+};
+
+$('pushTestBtn').onclick = async () => {
+  const statusEl = $('pushStatus');
+  $('pushTestBtn').disabled = true;
+  try {
+    const res = await api('push/test', { method: 'POST' });
+    statusEl.textContent = res.sent > 0
+      ? `Test notification sent (${res.sent} device${res.sent === 1 ? '' : 's'}).`
+      : 'No active push subscription found on this account.';
+  } catch (e) {
+    statusEl.textContent = e.message || 'Test notification failed.';
+  } finally {
+    $('pushTestBtn').disabled = false;
+  }
+};
+
+let reauthUntil = 0;
+function updateReauthBadge() {
+  const btn = $('reauthBtn');
+  const rem = Math.max(0, Math.ceil((reauthUntil - Date.now() / 1000) / 60));
+  if (rem > 0) {
+    btn.classList.add('on');
+    btn.textContent = `🔓 Root (${rem}m)`;
+  } else {
+    btn.classList.remove('on');
+    btn.textContent = '🔒 Root';
+  }
+}
+
+function openReauthModal(onSuccess) {
+  const s = sheet(`
+    <h2>Unlock root terminal</h2>
+    <p class="muted">Re-enter your account password to open <b>root</b> terminals or update agents for 15 minutes.</p>
+    <form id="reauthForm">
+      <input id="reauthPw" type="password" autocomplete="current-password" placeholder="Hub password" required>
+      ${currentUser && currentUser.twofa ? '<input id="reauthCode" inputmode="numeric" autocomplete="one-time-code" placeholder="6-digit code" required style="margin-top:8px">' : ''}
+      <div class="error" id="reauthErr"></div>
+      <button class="primary" id="reauthGo">Unlock for 15 min</button>
+    </form>
+    <button style="width:100%;margin-top:8px" id="reauthCancel">Cancel</button>`);
+  s.querySelector('#reauthCancel').onclick = () => s.close();
+  s.querySelector('#reauthPw').focus();
+  s.querySelector('#reauthForm').onsubmit = async (event) => {
+    event.preventDefault();
+    const err = s.querySelector('#reauthErr');
+    const go = s.querySelector('#reauthGo');
+    err.textContent = '';
+    go.disabled = true;
+    try {
+      const codeEl = s.querySelector('#reauthCode');
+      const res = await api('reauth', { method: 'POST', body: JSON.stringify({ password: s.querySelector('#reauthPw').value, code: codeEl ? codeEl.value.trim() : '' }) });
+      reauthUntil = res.reauth_until || (Date.now() / 1000 + 900);
+      updateReauthBadge();
+      s.close();
+      if (typeof onSuccess === 'function') onSuccess();
+    } catch (e) {
+      err.textContent = e.message;
+    } finally {
+      go.disabled = false;
+    }
+  };
+}
+$('reauthBtn').onclick = () => openReauthModal();
+
+// ---------------------------------------------------------------- security: two-step login & devices
+let currentUser = null;
+function deviceName(ua) {
+  ua = ua || '';
+  const os = /iPhone|iPad/.test(ua) ? 'iPhone/iPad' : /Android/.test(ua) ? 'Android' : /Windows/.test(ua) ? 'Windows'
+    : /Mac OS X/.test(ua) ? 'Mac' : /Linux/.test(ua) ? 'Linux' : '';
+  const br = /Edg\//.test(ua) ? 'Edge' : /Chrome\//.test(ua) ? 'Chrome' : /Firefox\//.test(ua) ? 'Firefox'
+    : /Safari\//.test(ua) ? 'Safari' : /curl|python|aiohttp/i.test(ua) ? 'Script' : 'Browser';
+  return os ? `${br} on ${os}` : br;
+}
+async function openSecurity() {
+  const s = sheet('<h2>Security</h2><div id="secBody"><div class="wait"><div class="spin"></div>Loading…</div></div><button style="width:100%;margin-top:8px" id="secClose">Close</button>');
+  s.querySelector('#secClose').onclick = () => s.close();
+  const body = s.querySelector('#secBody');
+  async function render() {
+    let me, sessions;
+    try {
+      [me, sessions] = await Promise.all([api('me'), api('sessions')]);
+    } catch (e) {
+      body.innerHTML = `<div class="error">${esc(e.message)}</div>`;
+      return;
+    }
+    currentUser = me;
+    $('securityBtn').classList.toggle('on', !!me.twofa);
+    body.innerHTML = `
+      <div class="sec-card">
+        <h3>Two-step login ${me.twofa ? '<span class="pill host">On</span>' : '<span class="pill warn">Off</span>'}</h3>
+        <div class="muted" style="font-size:14px">${me.twofa
+          ? `Logging in needs your password <b>and</b> a code from your authenticator app. Recovery codes left: <b>${me.recovery_left}</b>.`
+          : 'Protect your servers even if your password leaks: logging in will also need a 6-digit code from an app like Google Authenticator, 1Password or Authy.'}</div>
+        <div id="tfaArea" style="margin-top:10px">
+          ${me.twofa ? '<button id="tfaOff" class="deny" style="width:100%">Turn off two-step login</button>' : '<button id="tfaOn" class="allow" style="width:100%">Turn on two-step login</button>'}
+        </div>
+      </div>
+      <div class="sec-card">
+        <div class="top"><h3>Signed-in devices</h3>${sessions.length > 1 ? '<button class="link" id="sessOthers">Sign out all others</button>' : ''}</div>
+        ${sessions.map((x) => `
+          <div class="sess-row">
+            <div class="info">
+              <div class="ua"><b>${esc(deviceName(x.user_agent))}</b>${x.current ? ' <span class="pill host">this device</span>' : ''}</div>
+              <div class="muted">${esc(x.ip || 'unknown IP')} · active ${esc(x.last_seen ? ago(x.last_seen) : 'unknown')}${x.created ? ' · signed in ' + esc(ago(x.created)) : ''}</div>
+            </div>
+            ${x.current ? '' : `<button class="deny" data-revoke-sess="${esc(x.id)}">Sign out</button>`}
+          </div>`).join('')}
+      </div>`;
+    const on = body.querySelector('#tfaOn');
+    if (on) on.onclick = () => enableFlow(body.querySelector('#tfaArea'));
+    const off = body.querySelector('#tfaOff');
+    if (off) off.onclick = () => disableFlow(body.querySelector('#tfaArea'));
+    const others = body.querySelector('#sessOthers');
+    if (others) others.onclick = async () => { await api('sessions/others', { method: 'DELETE' }).catch((e) => alert(e.message)); render(); };
+    body.querySelectorAll('[data-revoke-sess]').forEach((b) => b.onclick = async () => {
+      await api('sessions/' + b.dataset.revokeSess, { method: 'DELETE' }).catch((e) => alert(e.message));
+      render();
+    });
+  }
+  function enableFlow(area) {
+    area.innerHTML = `
+      <form id="tfaPwForm"><input id="tfaPw" type="password" autocomplete="current-password" placeholder="Your password" required>
+      <div class="error" id="tfaErr"></div><button class="primary">Continue</button></form>`;
+    area.querySelector('#tfaPw').focus();
+    area.querySelector('#tfaPwForm').onsubmit = async (ev) => {
+      ev.preventDefault();
+      try {
+        const r = await api('2fa/setup', { method: 'POST', body: JSON.stringify({ password: area.querySelector('#tfaPw').value }) });
+        area.innerHTML = `
+          <ol class="steps">
+            <li>Open your authenticator app and add an account.</li>
+            <li>On this phone: <a href="${esc(r.uri)}" style="color:#8fb6ff">tap here to add it</a>. Otherwise type this key:</li>
+          </ol>
+          <div class="cmd" style="text-align:center;font-size:16px;letter-spacing:1px">${esc(r.secret)}</div>
+          <form id="tfaCodeForm"><input id="tfaCode" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="Enter the 6-digit code it shows" required>
+          <div class="error" id="tfaErr"></div><button class="primary">Turn on</button></form>`;
+        area.querySelector('#tfaCode').focus();
+        area.querySelector('#tfaCodeForm').onsubmit = async (e2) => {
+          e2.preventDefault();
+          try {
+            const en = await api('2fa/enable', { method: 'POST', body: JSON.stringify({ code: area.querySelector('#tfaCode').value }) });
+            area.innerHTML = `
+              <div class="done">Two-step login is on.</div>
+              <p class="muted" style="font-size:14px">Save these recovery codes somewhere safe (not on this phone). Each one works once if you lose your phone.</p>
+              <div class="codes">${en.recovery_codes.map((c) => `<span>${esc(c)}</span>`).join('')}</div>
+              <div class="row3"><button id="tfaCopy">Copy codes</button><button id="tfaDone" class="allow">I saved them</button></div>`;
+            area.querySelector('#tfaCopy').onclick = () => navigator.clipboard.writeText(en.recovery_codes.join('\n')).then(() => { area.querySelector('#tfaCopy').textContent = 'Copied'; });
+            area.querySelector('#tfaDone').onclick = () => render();
+          } catch (err) { area.querySelector('#tfaErr').textContent = err.message; }
+        };
+      } catch (err) { area.querySelector('#tfaErr').textContent = err.message; }
+    };
+  }
+  function disableFlow(area) {
+    area.innerHTML = `
+      <form id="tfaOffForm">
+        <input id="tfaOffPw" type="password" autocomplete="current-password" placeholder="Your password" required>
+        <input id="tfaOffCode" inputmode="numeric" autocomplete="one-time-code" placeholder="Current code or a recovery code" required style="margin-top:8px">
+        <div class="error" id="tfaErr"></div><button class="primary" style="background:#3a2228;color:#ffb3b3">Turn off</button></form>`;
+    area.querySelector('#tfaOffForm').onsubmit = async (ev) => {
+      ev.preventDefault();
+      try {
+        await api('2fa/disable', { method: 'POST', body: JSON.stringify({ password: area.querySelector('#tfaOffPw').value, code: area.querySelector('#tfaOffCode').value }) });
+        render();
+      } catch (err) { area.querySelector('#tfaErr').textContent = err.message; }
+    };
+  }
+  render();
+}
+$('securityBtn').onclick = () => openSecurity();
+
+// ---------------------------------------------------------------- start
+async function start() {
+  try {
+    const user = await api('me');
+    currentUser = user;
+    $('who').textContent = user.email;
+    $('securityBtn').classList.toggle('on', !!user.twofa);
+    reauthUntil = user.reauth_until || 0;
+    updateReauthBadge();
+    $('auth').hidden = true;
+    $('home').hidden = false;
+    await loadServers();
+    loadServerBadges(true);
+    loadAlerts();
+    loadKeys().catch(() => {});
+    checkApprovals(true).catch(() => {});
+    initPushState().catch(() => {});
+    clearInterval(refreshTimer);
+    refreshTimer = setInterval(() => {
+      updateReauthBadge();
+      if (!document.hidden) {
+        loadServers().then(() => loadServerBadges(false)).catch(() => {});
+        loadAlerts();
+      }
+    }, 5000);
+  } catch (error) {
+    $('home').hidden = true;
+    $('auth').hidden = false;
+    setAuthMode(false);
+  }
+}
+start();
+</script>
+</body>
+</html>

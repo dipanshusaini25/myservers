@@ -1,0 +1,649 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#111418">
+<title>Host Console</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/xterm/6.0.0/xterm.min.css"
+      integrity="sha512-xos4zaD4xiLA4Y3REtnCRqZx2icS1XdZdLBjXUmgqhflDB7tUtnOwKNMHuVIxnBnDUsbuJhlMIuV+exytqZYTA=="
+      crossorigin="anonymous" referrerpolicy="no-referrer">
+<style>
+  :root {
+    --bg:#111418; --bar:#1b2027; --btn:#262d36; --accent:#2f6fed; --text:#e8ecf1;
+    --muted:#9aa5b1; --ok:#3ccf7a; --bad:#ff6b6b; --line:#2a313b; --card:#161b22;
+  }
+  * { box-sizing:border-box; }
+  html, body { margin:0; height:100%; background:var(--bg); color:var(--text); font:14px/1.4 system-ui,-apple-system,sans-serif; overflow:hidden; }
+  body { display:flex; flex-direction:column; }
+  button { font:inherit; border:0; border-radius:8px; padding:7px 11px; color:var(--text); background:var(--btn); cursor:pointer; white-space:nowrap; }
+  button:disabled { opacity:.5; cursor:default; }
+  button.primary { background:var(--accent); font-weight:600; }
+  button.danger { background:#3a2228; color:#ffb3b3; }
+  button.on { background:var(--accent); }
+  input, textarea, select {
+    font:inherit; color:var(--text); background:#0d1014; border:1px solid #39424e;
+    border-radius:8px; padding:9px 11px;
+  }
+  #topbar { display:flex; align-items:center; gap:6px; padding:6px 8px; background:var(--bar); border-bottom:1px solid var(--line); overflow-x:auto; scrollbar-width:none; flex:none; }
+  #topbar .seg { display:flex; background:#0d1014; border-radius:8px; padding:2px; gap:2px; }
+  #topbar .seg button { background:transparent; padding:6px 12px; border-radius:6px; }
+  #topbar .seg button.on { background:var(--accent); }
+  #statusPill { display:flex; align-items:center; gap:6px; color:var(--muted); margin-right:auto; font-size:13px; white-space:nowrap; }
+  #statusPill i { width:8px; height:8px; border-radius:50%; background:var(--bad); display:inline-block; }
+  #statusPill.live i { background:var(--ok); }
+  #reauthBtn.unlocked { background:#1e3f35; color:#9ef0c8; }
+
+  #main { flex:1; min-height:0; display:flex; flex-direction:column; position:relative; }
+  .view { flex:1; min-height:0; display:flex; flex-direction:column; }
+
+  /* Terminal */
+  #termTabs { display:flex; align-items:center; gap:6px; padding:6px 8px; background:#14181e; border-bottom:1px solid var(--line); overflow-x:auto; scrollbar-width:none; flex:none; }
+  .ttab { display:flex; align-items:center; gap:6px; background:var(--btn); border-radius:8px; padding:5px 9px; font-size:13px; cursor:pointer; white-space:nowrap; }
+  .ttab.active { background:#24406f; color:#fff; }
+  .ttab .x { background:none; padding:0 3px; font-size:15px; line-height:1; color:var(--muted); }
+  .ttab.active .x { color:#dbe8ff; }
+  #termStage { flex:1; min-height:0; background:#0b0e12; padding:4px; overflow:hidden; position:relative; }
+  #termMount { width:100%; height:100%; }
+  #termEmpty { position:absolute; inset:0; display:grid; place-items:center; color:var(--muted); text-align:center; padding:20px; }
+  #keybar { display:flex; gap:5px; padding:6px 8px; background:var(--bar); border-top:1px solid var(--line); overflow-x:auto; scrollbar-width:none; flex:none; }
+  #keybar button { padding:7px 10px; font-size:13px; min-width:38px; }
+
+  /* Files */
+  #fsToolbar { display:flex; flex-wrap:wrap; gap:6px; padding:8px; background:#14181e; border-bottom:1px solid var(--line); align-items:center; flex:none; }
+  #fsPathForm { display:flex; gap:6px; flex:1; min-width:210px; }
+  #fsPathInput { flex:1; min-width:0; padding:7px 10px; font-family:ui-monospace,monospace; font-size:13px; }
+  #fsBookmarks { display:flex; gap:6px; padding:6px 8px; background:var(--bg); border-bottom:1px solid var(--line); overflow-x:auto; scrollbar-width:none; flex:none; }
+  #fsBookmarks button { padding:4px 9px; font-size:12px; background:var(--card); }
+  #fsUploadBar { padding:8px 10px; background:#1a2536; border-bottom:1px solid var(--line); font-size:13px; display:flex; align-items:center; gap:10px; flex:none; }
+  #fsUploadBar progress { flex:1; height:10px; }
+  #fsListWrap { flex:1; min-height:0; overflow:auto; padding:0 8px 24px; }
+  #fsListWrap.dragover { outline:2px dashed var(--accent); outline-offset:-6px; background:#162030; }
+  #fsSelBar { display:flex; align-items:center; gap:6px; padding:7px 8px; background:#1a2536; border-bottom:1px solid var(--line); overflow-x:auto; scrollbar-width:none; flex:none; }
+  #fsSelBar button { padding:5px 9px; font-size:12px; }
+  .fs-row { display:flex; align-items:center; gap:8px; padding:10px 6px; border-bottom:1px solid var(--line); }
+  .fs-row:hover { background:#161b22; }
+  .fs-row.selected { background:#182334; }
+  .fs-chk { width:18px; height:18px; flex:none; accent-color:var(--accent); cursor:pointer; }
+  .fs-main { flex:1; min-width:0; cursor:pointer; }
+  .fs-name { font-weight:500; word-break:break-word; }
+  .fs-meta { color:var(--muted); font-size:12px; font-family:ui-monospace,monospace; }
+  .fs-acts { display:flex; gap:4px; flex:none; }
+  .fs-acts button { padding:5px 8px; font-size:12px; }
+
+  /* System */
+  #sysTop { display:flex; flex-wrap:wrap; align-items:center; gap:6px; padding:8px; background:#14181e; border-bottom:1px solid var(--line); flex:none; }
+  #sysSubTabs { display:flex; background:#0d1014; border-radius:8px; padding:2px; gap:2px; overflow-x:auto; scrollbar-width:none; }
+  #sysSubTabs button { background:transparent; padding:6px 10px; border-radius:6px; font-size:13px; }
+  #sysSubTabs button.on { background:var(--accent); }
+  #sysControls { display:flex; gap:6px; margin-left:auto; align-items:center; }
+  #sysControls button { padding:6px 9px; font-size:12px; }
+  #sysFilterBar { display:flex; flex-wrap:wrap; gap:6px; padding:7px 8px; background:var(--bg); border-bottom:1px solid var(--line); align-items:center; flex:none; }
+  #sysSearch { flex:1; min-width:140px; padding:6px 10px; font-size:13px; }
+  #sysFilters { display:flex; gap:4px; overflow-x:auto; scrollbar-width:none; }
+  #sysFilters button { padding:5px 9px; font-size:12px; background:var(--card); }
+  #sysFilters button.on { background:var(--accent); }
+  #sysSummary { display:flex; flex-wrap:wrap; gap:8px; padding:7px 10px; background:#14181e; border-bottom:1px solid var(--line); font-size:12px; color:var(--muted); flex:none; }
+  #sysBody { flex:1; min-height:0; overflow:auto; padding:8px 8px 24px; }
+  .sys-card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:10px; margin-bottom:8px; }
+  .sys-head { display:flex; align-items:flex-start; justify-content:space-between; gap:8px; }
+  .sys-title { font-weight:600; word-break:break-word; font-size:14px; }
+  .sys-sub { color:var(--muted); font-size:12px; margin-top:2px; word-break:break-word; }
+  .sys-mono { font-family:ui-monospace,monospace; font-size:12px; color:var(--muted); word-break:break-all; }
+  .sys-pills { display:flex; flex-wrap:wrap; gap:4px; margin-top:4px; }
+  .pill { font-size:11px; padding:2px 7px; border-radius:999px; background:#262d36; color:var(--text); white-space:nowrap; }
+  .pill.ok { background:#1b3b2d; color:#8ff0b8; }
+  .pill.bad { background:#452026; color:#ffb3b3; }
+  .pill.warn { background:#3b3019; color:#ffd78a; }
+  .pill.prot { background:#2b2745; color:#c8c2ff; }
+  .sys-acts { display:flex; flex-wrap:wrap; gap:5px; margin-top:8px; }
+  .sys-acts button { padding:5px 9px; font-size:12px; }
+  #sysLogsPane { flex:1; min-height:0; display:flex; flex-direction:column; padding:8px; gap:8px; }
+  #sysLogForm { display:flex; flex-wrap:wrap; gap:6px; align-items:center; flex:none; }
+  #sysLogForm select, #sysLogForm input { padding:7px 9px; font-size:13px; }
+  #sysLogTarget { flex:1; min-width:150px; }
+  #sysLogBar { display:flex; flex-wrap:wrap; gap:6px; align-items:center; flex:none; }
+  #sysLogBar button { padding:5px 9px; font-size:12px; }
+  #sysLogOut { flex:1; min-height:0; overflow:auto; margin:0; padding:10px; background:#0b0e12; border:1px solid var(--line); border-radius:10px; font:12px/1.45 ui-monospace,monospace; white-space:pre-wrap; word-break:break-word; }
+
+  /* Health */
+  #healthTop { display:flex; flex-wrap:wrap; align-items:center; gap:6px; padding:8px; background:#14181e; border-bottom:1px solid var(--line); flex:none; }
+  #healthSubTabs { display:flex; background:#0d1014; border-radius:8px; padding:2px; gap:2px; overflow-x:auto; scrollbar-width:none; max-width:100%; }
+  #healthSubTabs button { background:transparent; padding:6px 10px; border-radius:6px; font-size:13px; }
+  #healthSubTabs button.on { background:var(--accent); }
+  #healthControls { display:flex; gap:6px; margin-left:auto; align-items:center; }
+  #healthControls button { padding:6px 9px; font-size:12px; }
+  #healthBody { flex:1; min-height:0; overflow:auto; padding:8px 8px 28px; }
+  .hl-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:8px; margin-bottom:8px; }
+  .hl-bar { height:8px; border-radius:999px; background:#0d1014; border:1px solid var(--line); overflow:hidden; margin:6px 0 4px; }
+  .hl-bar > i { display:block; height:100%; background:var(--ok); }
+  .hl-bar > i.warn { background:#f0b429; }
+  .hl-bar > i.bad { background:var(--bad); }
+  .hl-pre { margin:6px 0 0; padding:8px; background:#0b0e12; border:1px solid var(--line); border-radius:8px; font:12px/1.4 ui-monospace,monospace; white-space:pre-wrap; word-break:break-word; max-height:260px; overflow:auto; }
+  .hl-row { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px; padding:6px 0; border-bottom:1px solid var(--line); font-size:13px; }
+  .hl-row:last-child { border-bottom:0; }
+  .hl-form { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-top:6px; }
+  .hl-form input, .hl-form select { padding:7px 9px; font-size:13px; min-width:0; }
+  .hl-textarea { width:100%; min-height:210px; font:12px/1.45 ui-monospace,monospace; margin-top:8px; resize:vertical; }
+
+  /* Ports */
+  #portsTop { display:flex; flex-wrap:wrap; align-items:center; gap:6px; padding:8px; background:#14181e; border-bottom:1px solid var(--line); flex:none; }
+  #portOpenForm { display:flex; gap:6px; flex:1; min-width:190px; }
+  #portCustomInput { flex:1; min-width:0; padding:7px 10px; font-size:13px; }
+  .port-note { padding:7px 10px; background:var(--bg); border-bottom:1px solid var(--line); color:var(--muted); font-size:12px; flex:none; }
+  #portsBody { flex:1; min-height:0; overflow:auto; padding:8px 8px 28px; }
+  .port-card { display:flex; align-items:center; justify-content:space-between; gap:10px; background:var(--card); border:1px solid var(--line); border-radius:10px; padding:10px; margin-bottom:8px; }
+  .port-info { flex:1; min-width:0; }
+  .port-num { font-weight:700; font-size:15px; font-family:ui-monospace,monospace; }
+
+  /* Sheets & editor */
+  .sheet-bg { position:fixed; inset:0; background:#000a; display:flex; align-items:flex-end; justify-content:center; z-index:40; }
+  .sheet { background:var(--bar); width:100%; max-width:560px; border-radius:16px 16px 0 0; padding:18px 16px 24px; max-height:90vh; overflow:auto; }
+  .sheet.wide { max-width:900px; height:86vh; display:flex; flex-direction:column; }
+  .sheet h2 { margin:0 0 8px; font-size:17px; }
+  .sheet .row { display:flex; gap:8px; margin-top:10px; flex-wrap:wrap; }
+  .sheet .row button { flex:1; }
+  .sheet .menu-col { display:flex; flex-direction:column; gap:6px; margin-top:10px; }
+  .sheet .menu-col button { width:100%; text-align:left; padding:10px 12px; }
+  .warn-box { background:#3a2f1a; color:#ffe2a8; border-radius:8px; padding:9px 11px; font-size:13px; margin:8px 0; }
+  .muted { color:var(--muted); font-size:13px; }
+  .error { color:var(--bad); font-size:13px; min-height:18px; margin-top:4px; }
+  #edTools { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-top:8px; }
+  #edTools button { padding:5px 9px; font-size:12px; }
+  #edFindBar { display:flex; gap:6px; align-items:center; margin-top:6px; }
+  #edFindBar input { flex:1; min-width:0; padding:6px 9px; font-size:13px; }
+  #edFindBar button { padding:5px 9px; font-size:12px; }
+  #editorArea { flex:1; min-height:220px; width:100%; resize:none; font:13px/1.45 ui-monospace,monospace; tab-size:4; margin-top:8px; white-space:pre; overflow-wrap:normal; }
+  #editorArea.wrap { white-space:pre-wrap; overflow-wrap:anywhere; }
+  #toast { position:fixed; left:50%; top:52px; transform:translateX(-50%); background:#000e; color:#fff; padding:8px 14px; border-radius:8px; z-index:60; display:none; max-width:90vw; text-align:center; }
+  [hidden] { display:none !important; }
+  @media (max-width: 480px) {
+    #topbar { gap:4px; padding:5px 6px; }
+    #topbar button { padding:6px 8px; font-size:13px; }
+    #topbar .seg button { padding:5px 8px; font-size:13px; }
+    #statusPill { font-size:12px; }
+  }
+</style>
+<link rel="stylesheet" href="ui.css">
+</head>
+<body>
+  <div id="topbar">
+    <button id="backBtn" title="Back to your servers">‹ Servers</button>
+    <div id="statusPill"><i></i><span id="statusText">ready</span> <span id="agentVer" class="muted" style="font-size:11px"></span></div>
+    <button id="updateBtn" class="primary" hidden>Update available</button>
+    <div class="seg">
+      <button id="navTerm" class="on">Terminal</button>
+      <button id="navFiles">Files</button>
+      <button id="navSys">System</button>
+      <button id="navHealth">Health</button>
+      <button id="navPorts">Ports</button>
+      <button id="navApps">Apps</button>
+    </div>
+    <button id="reauthBtn" title="Unlock root access for 15 minutes">🔒 Root</button>
+  </div>
+
+  <div id="main">
+    <section id="termView" class="view">
+      <div id="termTabs">
+        <button id="newTabBtn" class="primary" title="New terminal tab">+ New</button>
+      </div>
+      <div id="termStage">
+        <div id="termMount"></div>
+        <div id="termEmpty" hidden>
+          <div>
+            <p>No active terminal sessions.</p>
+            <button class="primary" id="emptyNewBtn">+ Open terminal</button>
+          </div>
+        </div>
+      </div>
+      <div id="keybar">
+        <button data-seq="\x1b">Esc</button>
+        <button data-seq="\t">Tab</button>
+        <button id="ctrlModBtn">Ctrl</button>
+        <button data-seq="\x1b[D">←</button>
+        <button data-seq="\x1b[A">↑</button>
+        <button data-seq="\x1b[B">↓</button>
+        <button data-seq="\x1b[C">→</button>
+        <button data-seq="\x03">Ctrl+C</button>
+        <button data-seq="\x04">Ctrl+D</button>
+        <button data-seq="\x1a">Ctrl+Z</button>
+        <button id="pasteBtn">Paste</button>
+      </div>
+    </section>
+
+    <section id="filesView" class="view" hidden>
+      <div id="fsToolbar">
+        <button id="fsUpBtn" title="Parent folder">↑ Up</button>
+        <form id="fsPathForm">
+          <input id="fsPathInput" value="/" spellcheck="false" autocapitalize="off">
+          <button type="submit">Go</button>
+        </form>
+        <button id="fsHiddenBtn" title="Toggle hidden dotfiles">.files</button>
+        <button id="fsMkdirBtn">+ Folder</button>
+        <button id="fsNewFileBtn">+ File</button>
+        <button id="fsUploadBtn" class="primary">⬆ Upload</button>
+        <input id="fsFilePick" type="file" multiple hidden>
+      </div>
+      <div id="fsBookmarks">
+        <button data-dir="/">/</button>
+        <button data-dir="/root">/root</button>
+        <button data-dir="/etc">/etc</button>
+        <button data-dir="/var/log">/var/log</button>
+        <button data-dir="/tmp">/tmp</button>
+        <span id="fsDiskFree" class="muted" style="margin-left:auto;align-self:center"></span>
+      </div>
+      <div id="fsSelBar" hidden>
+        <span id="fsSelCount" class="muted">0 selected</span>
+        <button id="fsSelAllBtn">All</button>
+        <button id="fsSelArchiveBtn">↓ .tar.gz</button>
+        <button id="fsSelCopyBtn">Copy</button>
+        <button id="fsSelMoveBtn">Move</button>
+        <button id="fsSelChmodBtn">Chmod</button>
+        <button id="fsSelChownBtn">Chown</button>
+        <button id="fsSelDelBtn" class="danger">Delete</button>
+        <button id="fsSelClearBtn">Clear</button>
+      </div>
+      <div id="fsUploadBar" hidden>
+        <span id="fsUploadLabel">Uploading…</span>
+        <progress id="fsUploadProg" max="100" value="0"></progress>
+        <button id="fsUploadCancel" class="danger">Cancel</button>
+      </div>
+      <div id="fsListWrap">
+        <div id="fsList"></div>
+      </div>
+    </section>
+
+    <section id="sysView" class="view" hidden>
+      <div id="sysTop">
+        <div id="sysSubTabs">
+          <button data-sub="services" class="on">Services</button>
+          <button data-sub="processes">Processes</button>
+          <button data-sub="docker">Docker</button>
+          <button data-sub="logs">Logs</button>
+        </div>
+        <div id="sysControls">
+          <button id="sysAutoBtn" title="Auto-refresh every 5s while visible">Auto: Off</button>
+          <button id="sysRefreshBtn">↻ Refresh</button>
+        </div>
+      </div>
+      <div id="sysFilterBar">
+        <input id="sysSearch" placeholder="Filter…" spellcheck="false" autocapitalize="off">
+        <div id="sysFilters"></div>
+      </div>
+      <div id="sysSummary" hidden></div>
+      <div id="sysBody"></div>
+      <div id="sysLogsPane" hidden>
+        <form id="sysLogForm">
+          <select id="sysLogKind">
+            <option value="unit">Systemd Unit</option>
+            <option value="docker">Docker Container</option>
+            <option value="file">File Path</option>
+          </select>
+          <input id="sysLogTarget" list="sysLogTargets" placeholder="e.g. nginx.service" spellcheck="false" autocapitalize="off">
+          <datalist id="sysLogTargets"></datalist>
+          <input id="sysLogLines" type="number" min="0" max="1000" value="100" style="width:78px" title="Initial lines">
+          <button type="submit" id="sysLogStartBtn" class="primary">Start</button>
+        </form>
+        <div id="sysLogBar">
+          <span id="sysLogState" class="muted">Stopped</span>
+          <button type="button" id="sysLogPauseBtn">Pause</button>
+          <button type="button" id="sysLogScrollBtn" class="on">Auto-scroll</button>
+          <input id="sysLogFilter" placeholder="Filter log…" style="flex:1;min-width:110px;padding:5px 8px;font-size:12px">
+          <button type="button" id="sysLogClearBtn">Clear</button>
+          <button type="button" id="sysLogDlBtn">↓ Save</button>
+        </div>
+        <pre id="sysLogOut"></pre>
+      </div>
+    </section>
+
+    <section id="healthView" class="view" hidden>
+      <div id="healthTop">
+        <div id="healthSubTabs">
+          <button data-hsub="investigate" class="on">Investigate</button>
+          <button data-hsub="overview">Overview</button>
+          <button data-hsub="monitor">Monitor</button>
+          <button data-hsub="backups">Backups</button>
+          <button data-hsub="tasks">Scheduled</button>
+          <button data-hsub="snapshot">Snapshot</button>
+          <button data-hsub="cleanup">Cleanup</button>
+          <button data-hsub="config">Config</button>
+          <button data-hsub="guard">Safe changes</button>
+          <button data-hsub="ssl">SSL &amp; DNS</button>
+          <button data-hsub="security">Security</button>
+          <button data-hsub="changes">Changes</button>
+        </div>
+        <div id="healthControls">
+          <button id="healthRefreshBtn">↻ Refresh</button>
+        </div>
+      </div>
+      <div id="healthBody"></div>
+    </section>
+
+    <section id="portsView" class="view" hidden>
+      <div id="portsTop">
+        <form id="portOpenForm">
+          <input id="portCustomInput" type="number" min="1" max="65535" placeholder="Port (e.g. 3000)" required>
+          <button type="submit" id="portCustomBtn" class="primary">Open</button>
+        </form>
+        <button id="portsRefreshBtn">↻ Refresh</button>
+      </div>
+      <div class="port-note">Forwarded apps open on a separate secure address so your hub login stays isolated.</div>
+      <div id="portsBody"></div>
+    </section>
+
+    <div class="view" id="appsView" hidden><div id="appsBody" style="flex:1;min-height:0;overflow:auto"></div></div>
+  </div>
+
+  <div id="toast"></div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xterm/6.0.0/xterm.js"
+          integrity="sha512-uizNIcrofW9tvPxCDN2zy3RKGesFPi8nwV0SEE480G+qUpyDaWEI9ia9lnwTitiU1DbW4wLQcA/vFrVzjgVkdw=="
+          crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@xterm/addon-fit@0.11.0/lib/addon-fit.min.js"
+          integrity="sha384-UwMkGaBqfOcrTjPjXdAPWrGQkhpxTJ21vKtTwLb6wBpBM8HQXKAiUuwVJfgY0Yw6"
+          crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+  <script>
+  'use strict';
+  const BASE = location.pathname.replace(/[^/]*$/, '');
+  const HUB_BASE = new URL('../../', location.href).pathname;
+  const $ = (id) => document.getElementById(id);
+
+  let _reauthPromise = null;
+  const App = {
+    BASE,
+    HUB_BASE,
+    reauthActive: false,
+    esc(text) {
+      return String(text).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    },
+    fmtBytes(n) {
+      if (n < 1024) return `${n} B`;
+      const units = ['KB', 'MB', 'GB', 'TB'];
+      let v = n;
+      for (const u of units) {
+        v /= 1024;
+        if (v < 1024 || u === 'TB') return `${v.toFixed(1)} ${u}`;
+      }
+      return `${n} B`;
+    },
+    toast(msg) {
+      const el = $('toast');
+      el.textContent = msg;
+      el.style.display = 'block';
+      clearTimeout(App._toastTimer);
+      App._toastTimer = setTimeout(() => { el.style.display = 'none'; }, 3000);
+    },
+    setStatus(live, text) {
+      $('statusPill').classList.toggle('live', !!live);
+      $('statusText').textContent = text;
+    },
+    async api(path, options = {}) {
+      const url = path.startsWith('/') ? path : (BASE + path);
+      const headers = { ...(options.headers || {}) };
+      if (options.body && typeof options.body === 'string' && !headers['Content-Type']) {
+        headers['Content-Type'] = 'application/json';
+      }
+      const res = await fetch(url, { ...options, headers });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const err = new Error(data.message || data.error || `HTTP ${res.status}`);
+        err.status = res.status;
+        err.code = data.error;
+        err.data = data;
+        throw err;
+      }
+      return data;
+    },
+    async ensureReauth(err) {
+      if (err && (err.status !== 403 || err.code !== 'reauth_required')) return false;
+      App.updateReauthUI(false);
+      if (!_reauthPromise) {
+        _reauthPromise = App.requireReauth().finally(() => { _reauthPromise = null; });
+      }
+      const ok = await _reauthPromise;
+      if (!ok) {
+        if (err) err.cancelled = true;
+        App.refreshMe();
+      }
+      return ok;
+    },
+    async authedApi(path, options = {}) {
+      while (true) {
+        try {
+          return await App.api(path, options);
+        } catch (e) {
+          if (await App.ensureReauth(e)) continue;
+          throw e;
+        }
+      }
+    },
+    sheet(html, wide = false) {
+      const bg = document.createElement('div');
+      bg.className = 'sheet-bg';
+      bg.innerHTML = `<div class="sheet ${wide ? 'wide' : ''}">${html}</div>`;
+      const close = () => { bg.remove(); if (bg.onclose) bg.onclose(); };
+      bg.onclick = (e) => { if (e.target === bg) close(); };
+      bg.close = close;
+      document.body.appendChild(bg);
+      return bg;
+    },
+    confirmAction(title, message, okText = 'Confirm', danger = false) {
+      return new Promise((resolve) => {
+        let settled = false;
+        const s = App.sheet(`
+          <h2>${App.esc(title)}</h2>
+          <p class="muted">${App.esc(message)}</p>
+          <div class="row">
+            <button type="button" id="cfNo">Cancel</button>
+            <button type="button" id="cfYes" class="${danger ? 'danger' : 'primary'}">${App.esc(okText)}</button>
+          </div>`);
+        s.onclose = () => { if (!settled) resolve(false); };
+        s.querySelector('#cfNo').onclick = () => s.close();
+        s.querySelector('#cfYes').onclick = () => { settled = true; s.close(); resolve(true); };
+      });
+    },
+    confirmTyped(title, message, expected, okText = 'Confirm') {
+      return new Promise((resolve) => {
+        let settled = false;
+        const s = App.sheet(`
+          <h2>${App.esc(title)}</h2>
+          <div class="warn-box">Protected item. ${App.esc(message)}</div>
+          <p class="muted">Type <code>${App.esc(expected)}</code> to confirm:</p>
+          <form id="ctForm">
+            <input id="ctInput" placeholder="${App.esc(expected)}" autocomplete="off" autocapitalize="off" spellcheck="false" style="width:100%" required>
+            <div class="error" id="ctErr"></div>
+            <div class="row">
+              <button type="button" id="ctNo">Cancel</button>
+              <button type="submit" id="ctYes" class="danger" disabled>${App.esc(okText)}</button>
+            </div>
+          </form>`);
+        const inp = s.querySelector('#ctInput');
+        const yes = s.querySelector('#ctYes');
+        const err = s.querySelector('#ctErr');
+        s.onclose = () => { if (!settled) resolve(null); };
+        s.querySelector('#ctNo').onclick = () => s.close();
+        inp.oninput = () => {
+          yes.disabled = inp.value.trim() !== expected;
+          err.textContent = '';
+        };
+        inp.focus();
+        s.querySelector('#ctForm').onsubmit = (e) => {
+          e.preventDefault();
+          const val = inp.value.trim();
+          if (val !== expected) {
+            err.textContent = `Must match "${expected}" exactly.`;
+            return;
+          }
+          settled = true;
+          s.close();
+          resolve(val);
+        };
+      });
+    },
+    updateReauthUI(active, reauthUntil = 0) {
+      App.reauthActive = !!active;
+      const btn = $('reauthBtn');
+      btn.classList.toggle('unlocked', App.reauthActive);
+      if (App.reauthActive && reauthUntil) {
+        const mins = Math.max(1, Math.ceil((reauthUntil - Date.now() / 1000) / 60));
+        btn.textContent = `🔓 Root (${mins}m)`;
+      } else {
+        btn.textContent = App.reauthActive ? '🔓 Root' : '🔒 Root';
+      }
+    },
+    async refreshMe() {
+      try {
+        const me = await App.api(HUB_BASE + 'api/me');
+        App.updateReauthUI(me.reauth_active, me.reauth_until);
+        App._twofa = !!me.twofa;
+      } catch (e) { /* ignore */ }
+    },
+    requireReauth() {
+      return new Promise((resolve) => {
+        const s = App.sheet(`
+          <h2>Unlock root access</h2>
+          <p class="muted">Re-enter your hub account password to allow <b>root</b> terminal, file manager, and system controls for 15 minutes.</p>
+          <form id="raForm">
+            <input id="raPw" type="password" autocomplete="current-password" placeholder="Hub password" style="width:100%" required>
+            <input id="raCode" inputmode="numeric" autocomplete="one-time-code" placeholder="6-digit code from your authenticator" style="width:100%;margin-top:8px" ${App._twofa ? '' : 'hidden'}>
+            <div class="error" id="raErr"></div>
+            <div class="row">
+              <button type="button" id="raCancel">Cancel</button>
+              <button type="submit" class="primary" id="raGo">Unlock</button>
+            </div>
+          </form>`);
+        let settled = false;
+        s.onclose = () => { if (!settled) resolve(false); };
+        s.querySelector('#raCancel').onclick = () => s.close();
+        s.querySelector('#raPw').focus();
+        s.querySelector('#raForm').onsubmit = async (e) => {
+          e.preventDefault();
+          const err = s.querySelector('#raErr');
+          const go = s.querySelector('#raGo');
+          err.textContent = '';
+          go.disabled = true;
+          try {
+            const res = await App.api(HUB_BASE + 'api/reauth', {
+              method: 'POST',
+              body: JSON.stringify({ password: s.querySelector('#raPw').value, code: s.querySelector('#raCode').value.trim() }),
+            });
+            settled = true;
+            App.updateReauthUI(true, res.reauth_until);
+            s.close();
+            resolve(true);
+          } catch (ex) {
+            if (ex.code === 'totp_required' || ex.code === 'totp_invalid') {
+              App._twofa = true;
+              const c = s.querySelector('#raCode');
+              c.hidden = false;
+              c.focus();
+            }
+            err.textContent = ex.message;
+          } finally {
+            go.disabled = false;
+          }
+        };
+      });
+    },
+  };
+
+  $('backBtn').onclick = () => { location.href = HUB_BASE; };
+  $('reauthBtn').onclick = () => App.requireReauth();
+
+  function showTab(which) {
+    $('navTerm').classList.toggle('on', which === 'term');
+    $('navFiles').classList.toggle('on', which === 'files');
+    $('navSys').classList.toggle('on', which === 'sys');
+    $('navHealth').classList.toggle('on', which === 'health');
+    $('navPorts').classList.toggle('on', which === 'ports');
+    $('navApps').classList.toggle('on', which === 'apps');
+    $('termView').hidden = which !== 'term';
+    $('filesView').hidden = which !== 'files';
+    $('sysView').hidden = which !== 'sys';
+    $('healthView').hidden = which !== 'health';
+    $('portsView').hidden = which !== 'ports';
+    $('appsView').hidden = which !== 'apps';
+    if (which === 'term' && window.HostTerminal) window.HostTerminal.onShow();
+    if (which === 'files' && window.HostFiles) window.HostFiles.onShow();
+    if (which === 'sys' && window.HostSystem) window.HostSystem.onShow();
+    if (which !== 'sys' && window.HostSystem && window.HostSystem.onHide) window.HostSystem.onHide();
+    if (which === 'health' && window.HostHealth) window.HostHealth.onShow();
+    if (which !== 'health' && window.HostHealth && window.HostHealth.onHide) window.HostHealth.onHide();
+    if (which === 'ports' && window.HostPorts) window.HostPorts.onShow();
+    if (which !== 'ports' && window.HostPorts && window.HostPorts.onHide) window.HostPorts.onHide();
+    if (which === 'apps' && window.HostApps) window.HostApps.onShow();
+    if (which !== 'apps' && window.HostApps && window.HostApps.onHide) window.HostApps.onHide();
+  }
+  $('navTerm').onclick = () => showTab('term');
+  $('navFiles').onclick = () => showTab('files');
+  $('navSys').onclick = () => showTab('sys');
+  $('navHealth').onclick = () => showTab('health');
+  $('navPorts').onclick = () => showTab('ports');
+  $('navApps').onclick = () => showTab('apps');
+  App.refreshMe();
+  setInterval(() => { if (!document.hidden) App.refreshMe(); }, 30000);
+
+  async function refreshUpdateStatus() {
+    try {
+      const st = await App.api('api/update/status');
+      if (st && st.current_version) {
+        $('agentVer').textContent = 'v' + st.current_version;
+      }
+      const btn = $('updateBtn');
+      if (st && st.update_available && st.latest_version) {
+        btn.textContent = 'Update available (v' + st.latest_version + ')';
+        btn.hidden = false;
+      } else {
+        btn.hidden = true;
+      }
+    } catch (e) { /* ignore */ }
+  }
+  $('updateBtn').onclick = async () => {
+    const m = BASE.match(/\/s\/([^/]+)\/$/);
+    if (!m) { App.toast('Open from the server list to update.'); return; }
+    const sid = decodeURIComponent(m[1]);
+    const ok = await App.confirmAction(
+      'Update host agent',
+      'Install the latest host agent? Active terminal sessions and running jobs will stay alive.',
+      'Update',
+      false,
+    );
+    if (!ok) return;
+    $('updateBtn').disabled = true;
+    try {
+      const res = await App.authedApi(HUB_BASE + 'api/servers/' + encodeURIComponent(sid) + '/update', { method: 'POST' });
+      App.toast(res && res.restarting ? `Updating to v${res.to_version || ''}… reconnecting.` : (res.message || 'Up to date.'));
+      setTimeout(refreshUpdateStatus, 5000);
+    } catch (e) {
+      if (!e.cancelled) App.toast(e.message || 'Update failed');
+    } finally {
+      $('updateBtn').disabled = false;
+    }
+  };
+  refreshUpdateStatus();
+  setInterval(() => { if (!document.hidden) refreshUpdateStatus(); }, 60000);
+  </script>
+  <script src="terminal.js"></script>
+  <script src="files.js"></script>
+  <script src="system.js"></script>
+  <script src="health.js"></script>
+  <script src="monitor.js"></script>
+  <script src="investigate.js"></script>
+  <script src="backup.js"></script>
+  <script src="tasks.js"></script>
+  <script src="guard.js"></script>
+  <script src="ports.js"></script>
+  <script src="apps.js"></script>
+  <script>
+  (() => {
+    const map = { '#term': 'term', '#files': 'files', '#sys': 'sys', '#health': 'health', '#ports': 'ports', '#apps': 'apps' };
+    const initial = map[location.hash];
+    if (initial && initial !== 'term') showTab(initial);
+    window.addEventListener('hashchange', () => {
+      const next = map[location.hash];
+      if (next) showTab(next);
+    });
+  })();
+  </script>
+</body>
+</html>

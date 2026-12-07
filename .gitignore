@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+hub/_host/
+backup/
+dist/
+.env
+*.env
+*.pem
+*.key
+data/

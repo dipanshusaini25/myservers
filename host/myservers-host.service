@@ -1,0 +1,26 @@
+[Unit]
+Description=My Servers Host Agent
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStartPre=-/bin/sh -c 'if [ -f /var/lib/myservers/update-pending.json ] && [ -f /opt/myservers/previous/host_agent.py ]; then /usr/bin/python3 -u /opt/myservers/previous/host_agent.py --rollback-if-expired; fi'
+ExecStart=/usr/bin/python3 -u /opt/myservers/host_agent.py
+Restart=always
+RestartSec=3
+Nice=5
+CPUQuota=50%
+MemoryMax=256M
+KillMode=process
+RuntimeDirectory=myservers
+RuntimeDirectoryMode=0700
+StateDirectory=myservers
+StateDirectoryMode=0700
+Environment=INSTALL_DIR=/opt/myservers
+Environment=HUB_STATE=/etc/myservers/hub.json
+Environment=SOCK_PATH=/run/myservers/agent.sock
+Environment=DATA_DIR=/var/lib/myservers
+
+[Install]
+WantedBy=multi-user.target
